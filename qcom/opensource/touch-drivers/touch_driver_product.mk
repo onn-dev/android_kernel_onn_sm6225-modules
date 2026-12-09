@@ -35,6 +35,7 @@ ifeq ($(TOUCH_DLKM_ENABLE),  true)
                         $(KERNEL_MODULES_OUT)/qts.ko
         else ifeq ($(TARGET_BOARD_PLATFORM), bengal)
                 PRODUCT_PACKAGES += $(KERNEL_MODULES_OUT)/synaptics_tcm_ts.ko \
+                        $(KERNEL_MODULES_OUT)/jadard_touch.ko \
                         $(KERNEL_MODULES_OUT)/nt36xxx-i2c.ko \
 			$(KERNEL_MODULES_OUT)/focaltech_fts.ko
         else ifeq ($(TARGET_BOARD_PLATFORM), trinket)
