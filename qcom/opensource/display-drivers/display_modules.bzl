@@ -156,6 +156,7 @@ module_entry(
             "msm/msm_gem_vma.c",
             "msm/msm_smmu.c",
             "msm/msm_prop.c",
+            "msm/leds-bias.c",
          ],
          "CONFIG_MSM_SDE_ROTATOR":{
             True: [

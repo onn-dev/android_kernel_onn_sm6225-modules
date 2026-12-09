@@ -39,6 +39,8 @@
 #define RSCC_MODE_THRESHOLD_TIME_US 40
 #define DCS_COMMAND_THRESHOLD_TIME_US 40
 
+extern bool bEnTGesture_tp;
+
 static void dsi_dce_prepare_pps_header(char *buf, u32 pps_delay_ms)
 {
 	char *bp;
@@ -350,11 +352,27 @@ static int dsi_panel_set_pinctrl_state(struct dsi_panel *panel, bool enable)
 	return rc;
 }
 
-
+extern void ocp2131_write_read(void);
 static int dsi_panel_power_on(struct dsi_panel *panel)
 {
 	int rc = 0;
-
+	/* add for LCM bias*/
+	if (gpio_is_valid(panel->panel_vddp_gpio)) {
+		rc = gpio_direction_output(panel->panel_vddp_gpio, 1);
+		if (rc)
+			DSI_ERR("unable to set dir for panel_vddp_gpio rc=%d", rc);
+		gpio_set_value(panel->panel_vddp_gpio, 1);
+		ocp2131_write_read();
+	}
+	usleep_range(5*1000, (5*1000)+100);
+	if (gpio_is_valid(panel->panel_veen_gpio)) {
+		rc = gpio_direction_output(panel->panel_veen_gpio, 1);
+		if (rc)
+			DSI_ERR("unable to set dir for panel_veen_gpio rc=%d", rc);
+		gpio_set_value(panel->panel_veen_gpio, 1);
+	}
+	usleep_range(5*1000, (5*1000)+100);
+	/*add for LCM bias*/
 	rc = dsi_pwr_enable_regulator(&panel->power_info, true);
 	if (rc) {
 		DSI_ERR("[%s] failed to enable vregs, rc=%d\n",
@@ -403,11 +421,11 @@ static int dsi_panel_power_off(struct dsi_panel *panel)
 
 	if (gpio_is_valid(panel->reset_config.disp_en_gpio))
 		gpio_set_value(panel->reset_config.disp_en_gpio, 0);
-
+#if 0
 	if (gpio_is_valid(panel->reset_config.reset_gpio) &&
 					!panel->reset_gpio_always_on)
 		gpio_set_value(panel->reset_config.reset_gpio, 0);
-
+#endif
 	if (gpio_is_valid(panel->reset_config.lcd_mode_sel_gpio))
 		gpio_set_value(panel->reset_config.lcd_mode_sel_gpio, 0);
 
@@ -417,7 +435,18 @@ static int dsi_panel_power_off(struct dsi_panel *panel)
 			DSI_WARN("set dir for panel test gpio failed rc=%d\n",
 				 rc);
 	}
+    /*add for LCM bias*/
+	if(bEnTGesture_tp){
+		DSI_INFO("TP gesture mode enable, skip bias power control\n");
+	}else{
+		usleep_range(3*1000, (3*1000)+100);
+		if (gpio_is_valid(panel->panel_veen_gpio))
+			gpio_set_value(panel->panel_veen_gpio, 0);
+		if (gpio_is_valid(panel->panel_vddp_gpio))
+			gpio_set_value(panel->panel_vddp_gpio, 0);
+	}
 
+	/*add for LCM bias*/
 	rc = dsi_panel_set_pinctrl_state(panel, false);
 	if (rc) {
 		DSI_ERR("[%s] failed set pinctrl state, rc=%d\n", panel->name,
@@ -604,7 +633,9 @@ static int dsi_panel_update_pwm_backlight(struct dsi_panel *panel,
 	}
 
 	period_ns = bl->pwm_period_usecs * NSEC_PER_USEC;
-	duty = bl_lvl * period_ns;
+ /* TINNO BEGIN DATE20251020,by JHYU for WTAT-2092 */
+	duty = (9 * bl_lvl * period_ns)/10;
+/* TINNO */
 	duty /= bl->bl_max_level;
 
 	rc = pwm_config(bl->pwm_bl, duty, period_ns);
@@ -2459,6 +2490,19 @@ static int dsi_panel_parse_gpios(struct dsi_panel *panel)
 	if (!gpio_is_valid(panel->panel_test_gpio))
 		DSI_DEBUG("%s:%d panel test gpio not specified\n", __func__,
 			 __LINE__);
+/*add for LCM bias*/
+	panel->panel_vddp_gpio = utils->get_named_gpio(utils->data,
+					"qcom,platform-panel-vddp-gpio",
+					0);
+	if (!gpio_is_valid(panel->panel_vddp_gpio))
+		DSI_ERR("%s:%d qcom,platform-panel-vddp-gpio\n", __func__, __LINE__);
+	panel->panel_veen_gpio = utils->get_named_gpio(utils->data,
+					"qcom,platform-panel-veen-gpio",
+					0);
+	if (!gpio_is_valid(panel->panel_veen_gpio))
+		DSI_ERR("%s:%d qcom,platform-panel-veen-gpio\n", __func__, __LINE__);
+
+/*add for LCM bias*/
 
 error:
 	return rc;

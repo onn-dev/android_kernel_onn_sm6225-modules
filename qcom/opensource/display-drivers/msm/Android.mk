@@ -57,6 +57,8 @@ LOCAL_MODULE_TAGS         := optional
 LOCAL_MODULE_DEBUG_ENABLE := true
 LOCAL_MODULE_PATH         := $(KERNEL_MODULES_OUT)
 
+KBUILD_OPTIONS += KBUILD_EXTRA_SYMBOLS+=$(PWD)/../touch_drivers/Module.symvers
+
 ifneq ($(TARGET_BOARD_AUTO), true)
 ifneq ($(call is-board-platform-in-list, $(NO_MMRM_BOARDS)),true)
 LOCAL_REQUIRED_MODULES    += mmrm-module-symvers

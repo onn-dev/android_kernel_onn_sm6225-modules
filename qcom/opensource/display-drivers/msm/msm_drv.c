@@ -93,6 +93,9 @@
 
 static DEFINE_MUTEX(msm_release_lock);
 
+extern int lcd_bias_init(void);
+extern void lcd_bias_exit(void);
+
 static void msm_fb_output_poll_changed(struct drm_device *dev)
 {
 	struct msm_drm_private *priv = NULL;
@@ -2336,6 +2339,9 @@ static int __init msm_drm_register(void)
 	msm_dsi_register();
 	msm_edp_register();
 	msm_hdmi_register();
+	/*add for LCM bias*/
+	lcd_bias_init();
+	/*add for LCM bias*/
 	return 0;
 }
 
@@ -2350,6 +2356,9 @@ static void __exit msm_drm_unregister(void)
 	sde_rotator_unregister();
 	msm_smmu_driver_cleanup();
 	msm_hdcp_unregister();
+/*add for LCM bias*/
+	lcd_bias_exit();
+/*add for LCM bias*/
 	dp_display_unregister();
 	dsi_display_unregister();
 	sde_rsc_unregister();
