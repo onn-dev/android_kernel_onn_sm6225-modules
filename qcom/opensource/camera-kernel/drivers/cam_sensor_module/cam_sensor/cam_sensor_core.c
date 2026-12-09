@@ -12,7 +12,9 @@
 #include "cam_trace.h"
 #include "cam_common_util.h"
 #include "cam_packet_util.h"
-
+#if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
+#include "../../../../../../../kernel_platform/msm-kernel/drivers/device_info/dev_info.h"
+#endif
 
 static void cam_sensor_update_req_mgr(
 	struct cam_sensor_ctrl_t *s_ctrl,
@@ -650,6 +652,14 @@ int cam_sensor_match_id(struct cam_sensor_ctrl_t *s_ctrl)
 				chipid, slave_info->sensor_id);
 		return -ENODEV;
 	}
+#if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
+	if (s_ctrl->soc_info.index == 0) {
+		FULL_PRODUCT_DEVICE_INFO_CAMERA(s_ctrl->soc_info.index, s_ctrl->soc_info.index, "gc05a2_rear_sj", 2592, 1944);  //sensor id =0  rear  main ID_MAIN_CAM   2592x1944
+	} else if(s_ctrl->soc_info.index == 1) {
+		FULL_PRODUCT_DEVICE_INFO_CAMERA(s_ctrl->soc_info.index, s_ctrl->soc_info.index, "sc202cs_front_sj", 1600, 1200);   // slot id =1  sub front ID_SUB_CAM    1600x1200
+	}
+#endif
+
 	return rc;
 }
 

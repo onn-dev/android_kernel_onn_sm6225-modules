@@ -9,6 +9,128 @@
 #include "cam_flash_core.h"
 #include "cam_common_util.h"
 
+//add for secondary flashlight
+static int32_t _cam_flash_slaveInfo_pkt_parser(struct cam_flash_ctrl *fctrl,
+	uint32_t *cmd_buf, size_t len)
+{
+	int32_t rc = 0;
+	struct cam_cmd_i2c_info *i2c_info = (struct cam_cmd_i2c_info *)cmd_buf;
+
+	if (len < sizeof(struct cam_cmd_i2c_info)) {
+		CAM_ERR(CAM_FLASH, "Not enough buffer");
+		return -EINVAL;
+	}
+	if (fctrl->io_master_info.master_type == CCI_MASTER) {
+		fctrl->io_master_info.cci_client->cci_i2c_master =
+			fctrl->cci_i2c_master;
+		fctrl->io_master_info.cci_client->i2c_freq_mode =
+			i2c_info->i2c_freq_mode;
+		fctrl->io_master_info.cci_client->sid =
+			i2c_info->slave_addr >> 1;
+		CAM_DBG(CAM_FLASH, "Slave addr: 0x%x Freq Mode: %d cci_i2c_master: %d",
+			i2c_info->slave_addr, i2c_info->i2c_freq_mode,fctrl->cci_i2c_master);
+	} else if (fctrl->io_master_info.master_type == I2C_MASTER) {
+		fctrl->io_master_info.client->addr = i2c_info->slave_addr;
+		CAM_DBG(CAM_FLASH, "Slave addr: 0x%x", i2c_info->slave_addr);
+	} else {
+		CAM_ERR(CAM_FLASH, "Invalid Master type: %d",
+			fctrl->io_master_info.master_type);
+		 rc = -EINVAL;
+	}
+
+	return rc;
+}
+
+static int cam_flash_construct_power_setting(
+			struct cam_sensor_power_ctrl_t *power_info)
+{
+	int rc = 0;
+
+	power_info->power_setting_size = 2;
+	power_info->power_setting =
+		kzalloc(sizeof(struct cam_sensor_power_setting) * 2 ,GFP_KERNEL);
+	if(!power_info->power_setting)
+		return -ENOMEM;
+
+	power_info->power_setting[0].seq_type = SENSOR_VIO;
+	power_info->power_setting[0].seq_val = CAM_VIO;
+	power_info->power_setting[0].config_val = 1;
+	power_info->power_setting[0].delay = 2;
+	power_info->power_setting[1].seq_type = SENSOR_CUSTOM_GPIO1;
+	power_info->power_setting[1].seq_val = CAM_V_CUSTOM1;
+	power_info->power_setting[1].config_val = 1;
+	power_info->power_setting[1].delay = 2;
+
+	power_info->power_down_setting_size = 2;
+	power_info->power_down_setting =
+		kzalloc(sizeof(struct cam_sensor_power_setting) * 2,GFP_KERNEL);
+	if(!power_info->power_setting) {
+		return -ENOMEM;
+		goto free_power_settings;
+	}
+
+	power_info->power_down_setting[0].seq_type = SENSOR_VIO;
+	power_info->power_down_setting[0].seq_val = CAM_VIO;
+	power_info->power_down_setting[0].config_val = 0;
+	power_info->power_down_setting[1].seq_type = SENSOR_CUSTOM_GPIO1;
+	power_info->power_down_setting[1].seq_val = CAM_V_CUSTOM1;
+	power_info->power_down_setting[1].config_val = 0;
+
+	return rc;
+
+free_power_settings:
+	kfree(power_info->power_setting);
+	power_info->power_setting = NULL;
+	power_info->power_setting_size = 0;
+	return rc;
+}
+
+int cam_flash_fill_vreg_setting(struct cam_flash_ctrl *fctrl)
+{
+	int rc = 0;
+
+	rc = cam_flash_construct_power_setting(&fctrl->power_info);
+	if(rc) {
+		CAM_ERR(CAM_FLASH,"failed construct power setting");
+		return rc;
+	}
+
+	rc = msm_camera_fill_vreg_params(&fctrl->soc_info,
+		fctrl->power_info.power_setting,
+		fctrl->power_info.power_setting_size);
+	if(rc) {
+		CAM_ERR(CAM_FLASH,"failed fill powerup vreg params");
+		return rc;
+	}
+
+	rc = msm_camera_fill_vreg_params(&fctrl->soc_info,
+			fctrl->power_info.power_down_setting,
+			fctrl->power_info.power_down_setting_size);
+	if(rc) {
+		CAM_ERR(CAM_FLASH,"failed fill powerdown vreg params");
+		return rc;
+	}
+
+	return rc;
+}
+
+int cam_flash_fill_i2c_default_setting(struct cam_flash_ctrl *fctrl, uint32_t slave_addr)
+{
+	int rc = 0;
+
+	struct cam_cmd_i2c_info i2c_info = {0};
+	i2c_info.slave_addr = slave_addr;
+	i2c_info.i2c_freq_mode = I2C_STANDARD_MODE;
+
+	rc = _cam_flash_slaveInfo_pkt_parser(
+			fctrl, (uint32_t *)&i2c_info, sizeof(struct cam_cmd_i2c_info));
+	if(rc < 0) {
+		CAM_ERR(CAM_FLASH,"failed parsing slave info. rc:%d ",rc);
+	}
+	return rc;
+}
+//add end
+
 static int32_t cam_flash_driver_cmd(struct cam_flash_ctrl *fctrl,
 		void *arg, struct cam_flash_private_soc *soc_private)
 {
@@ -138,6 +260,36 @@ static int32_t cam_flash_driver_cmd(struct cam_flash_ctrl *fctrl,
 	case CAM_QUERY_CAP: {
 		struct cam_flash_query_cap_info flash_cap = {0};
 
+		//add for secondary flashlight
+		uint32_t flashid = 0;
+		uint32_t flash_iic[2] = {0xc6,0x0C}; //slaveaddr,device_id_reg
+
+		if (cam_flash_fill_vreg_setting(fctrl)) {
+			CAM_ERR(CAM_FLASH,"Flash Fill Vreg failed");
+			goto release_mutex;
+		}
+		if(cam_flash_fill_i2c_default_setting(fctrl, flash_iic[0])) {
+			CAM_ERR(CAM_FLASH,"Failed Flash Fill I2C Setting");
+			goto release_mutex;
+		}
+		if(fctrl->func_tbl.power_ops(fctrl,true)) {
+			CAM_ERR(CAM_FLASH,"power up failed");
+			goto release_mutex;
+		}
+		rc = camera_io_dev_read(&(fctrl->io_master_info),
+				flash_iic[1], &flashid,CAMERA_SENSOR_I2C_TYPE_BYTE,CAMERA_SENSOR_I2C_TYPE_BYTE);
+		CAM_INFO(CAM_FLASH, "flashid = 0x%x",flashid);
+		if(fctrl->func_tbl.power_ops(fctrl,false)) {
+			CAM_ERR(CAM_FLASH,"power down failed");
+			goto release_mutex;
+		}
+		if(!rc) {
+			if (0x3A == flashid) //ocp81378
+				flash_cap.flash_supplier = 1;
+			else if (0x02 == flashid) //aw36515
+				flash_cap.flash_supplier = 2;
+		}
+		//add end
 		CAM_DBG(CAM_FLASH, "CAM_QUERY_CAP");
 		flash_cap.slot_info  = fctrl->soc_info.index;
 		flash_cap.flash_type = soc_private->flash_type;
