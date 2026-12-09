@@ -23,6 +23,12 @@
 #include "sde_dbg.h"
 #include "dsi_parser.h"
 
+#if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
+#include <dev_info.h>
+#endif
+
+extern int lcd_need_reset;
+
 #define to_dsi_display(x) container_of(x, struct dsi_display, host)
 #define INT_BASE_10 10
 
@@ -596,7 +602,10 @@ static bool dsi_display_validate_reg_read(struct dsi_panel *panel)
 
 	for (i = 0; i < count; i++)
 		len += lenp[i];
-
+	if (lcd_need_reset == 1) {
+		DRM_ERROR("tp esd check fail, need to do lcd recovery!!!\n");
+		return false;
+	}
 	for (j = 0; j < config->groups; ++j) {
 		for (i = 0; i < len; ++i) {
 			if (config->return_buf[i] !=
@@ -5874,6 +5883,10 @@ static int dsi_display_bind(struct device *dev,
 			display->panel->te_using_watchdog_timer ? "as sim panel" : "");
 	display->drm_dev = drm;
 
+#if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
+	FULL_PRODUCT_DEVICE_INFO(ID_LCD, display->panel->name);
+#endif
+
 	display_for_each_ctrl(i, display) {
 		display_ctrl = &display->ctrl[i];
 		if (!display_ctrl->phy || !display_ctrl->ctrl)
@@ -8238,6 +8251,7 @@ int dsi_display_prepare(struct dsi_display *display)
 {
 	int rc = 0;
 	struct dsi_display_mode *mode;
+	lcd_need_reset = 0;
 
 	if (!display) {
 		DSI_ERR("Invalid params\n");

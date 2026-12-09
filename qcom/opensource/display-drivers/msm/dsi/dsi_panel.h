@@ -270,6 +270,10 @@ struct dsi_panel {
 	bool sync_broadcast_en;
 	u32 dsc_count;
 	u32 lm_count;
+/*add for LCM bias*/
+	int panel_vddp_gpio;
+	int panel_veen_gpio;
+/*add for LCM bias*/
 
 	int panel_test_gpio;
 	int power_mode;
