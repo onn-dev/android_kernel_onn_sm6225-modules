@@ -67,12 +67,30 @@ enum {
         WCD_EAR_EN,
 };
 
+#ifdef CONFIG_SND_SOC_AW87XXX
+extern int aw87xxx_set_profile(int dev_index, char *profile);
+static char *aw_profile[] = {"Music","Voice","Voip","Bypass","Receiver","Off"};
+enum aw87xxx_dev_index {
+        AW_DEV_0 = 0,
+        AW_DEV_1 = 1,
+};
+#endif
+
 static const DECLARE_TLV_DB_SCALE(line_gain, 0, 7, 1);
 static const DECLARE_TLV_DB_SCALE(analog_gain, 0, 25, 1);
 
 static int wcd937x_handle_post_irq(void *data);
 static int wcd937x_reset(struct device *dev);
 static int wcd937x_reset_low(struct device *dev);
+
+static const char *const amp_function[] = {"all","left","right"};
+static int speaker_sense = 0;
+static const struct soc_enum Audio_Dl_Enum[] = {
+        SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(amp_function),
+                            amp_function),
+        SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(amp_function),
+                            amp_function),
+};
 
 static const struct regmap_irq wcd937x_irqs[WCD937X_NUM_IRQS] = {
 	REGMAP_IRQ_REG(WCD937X_IRQ_MBHC_BUTTON_PRESS_DET, 0, 0x01),
@@ -139,6 +157,77 @@ static struct snd_soc_dai_driver wcd937x_dai[] = {
 		},
 	},
 };
+
+#ifdef CONFIG_SND_SOC_AW87XXX
+static int aw87xxx_pa_dev_0_event(struct snd_soc_dapm_widget *w, struct snd_kcontrol *kcontrol, int event)
+{
+        int ret = 0;
+
+        pr_err("[Awinic] %s: set profile,speaker_sense:%d",__func__,speaker_sense);
+        switch (event)
+        {
+                case SND_SOC_DAPM_PRE_PMU:
+                if(speaker_sense != 2) {
+                        ret = aw87xxx_set_profile(AW_DEV_0, aw_profile[0]);
+                        if (ret < 0) {
+                                pr_err("[Awinic] %s: set profile[%s] failed",
+                                __func__, aw_profile[0]);
+                                return ret;
+                        }
+                        pr_err("[Awinic] %s: set profile[%s] success",__func__, aw_profile[0]);
+                }
+                break;
+                case SND_SOC_DAPM_POST_PMD:
+                        ret = aw87xxx_set_profile(AW_DEV_0, aw_profile[5]);
+                        if (ret < 0) {
+                                pr_err("[Awinic] %s: set profile[%s] failed",
+                                __func__, aw_profile[5]);
+                                return ret;
+                        }
+                        speaker_sense = 0;
+			pr_err("[Awinic] %s: set pofile[%s] success",__func__, aw_profile[5]);
+                break;
+                default:
+                        pr_err("%s: invalid DAPM event %d\n", __func__, event);
+                        return -EINVAL;
+        }
+        return 0;
+}
+
+static int aw87xxx_pa_dev_1_event(struct snd_soc_dapm_widget *w,
+                                        struct snd_kcontrol *kcontrol, int event)
+{
+        int ret = 0;
+
+        pr_err("[Awinic] %s: set profile,speaker_sense:%d",__func__,speaker_sense);
+        switch (event) {
+            case SND_SOC_DAPM_PRE_PMU:
+                if (speaker_sense != 1) {
+                   ret = aw87xxx_set_profile(AW_DEV_1, aw_profile[0]);
+                   if (ret < 0) {
+			pr_err("[Awinic] %s: set profile[%s] failed",__func__, aw_profile[0]);
+			return ret;
+                   }
+                   pr_err("[Awinic] %s: set profile[%s] success",__func__, aw_profile[0]);
+                }
+                break;
+            case SND_SOC_DAPM_POST_PMD:
+                /*switch PA AW_DEV_1 Off scene*/
+                ret = aw87xxx_set_profile(AW_DEV_1, aw_profile[5]);
+                if (ret < 0) {
+                        pr_err("[Awinic] %s: set profile[%s] failed",__func__, aw_profile[5]);
+                        return ret;
+                }
+                pr_err("[Awinic] %s: set pofile[%s] success",__func__, aw_profile[5]);
+                speaker_sense = 0;
+                break;
+            default:
+                pr_err("%s: invalid DAPM event %d\n", __func__, event);
+                return -EINVAL;
+        }
+        return 0;
+}
+#endif
 
 static int wcd937x_handle_post_irq(void *data)
 {
@@ -2032,6 +2121,41 @@ static int wcd937x_tx_ch_pwr_level_put(struct snd_kcontrol *kcontrol,
 	return 0;
 }
 
+static int Tinno_aw87xxx_speaker_switch_get(struct snd_kcontrol *kcontrol,
+                                      struct snd_ctl_elem_value *ucontrol)
+{
+        ucontrol->value.integer.value[0] = speaker_sense;
+        pr_err("Tinno_aw87xxx_speaker_switch_get = %d\n",speaker_sense);
+        return 0;
+}
+
+static int Tinno_aw87xxx_speaker_switch_set(struct snd_kcontrol *kcontrol,
+                                      struct snd_ctl_elem_value *ucontrol)
+{
+	speaker_sense = ucontrol->value.integer.value[0];
+	pr_err("Tinno_aw87xxx_speaker_switch_set sense =%d\n",speaker_sense);
+
+	switch (speaker_sense)
+	{
+		case 1:
+			aw87xxx_set_profile(AW_DEV_1,aw_profile[5]);
+			aw87xxx_set_profile(AW_DEV_0,aw_profile[0]);
+			pr_err("set AW_DEV_0 Music success\n");
+			break;
+		case 2:
+			aw87xxx_set_profile(AW_DEV_0,aw_profile[5]);
+			aw87xxx_set_profile(AW_DEV_1,aw_profile[0]);
+			pr_err("set AW_DEV_1 Music success\n");
+			break;
+		default:
+			aw87xxx_set_profile(AW_DEV_0,aw_profile[0]);
+			aw87xxx_set_profile(AW_DEV_1,aw_profile[0]);
+			pr_err("set AW_DEV ALL Music success\n");
+			break;
+	}
+	return 0;
+}
+
 static int wcd937x_ear_pa_gain_get(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
@@ -2366,6 +2490,8 @@ static const struct snd_kcontrol_new wcd937x_snd_controls[] = {
 		wcd937x_tx_ch_pwr_level_get, wcd937x_tx_ch_pwr_level_put),
 	SOC_ENUM_EXT("TX CH3 PWR", wcd937x_tx_ch_pwr_level_enum,
 		wcd937x_tx_ch_pwr_level_get, wcd937x_tx_ch_pwr_level_put),
+	SOC_ENUM_EXT("Tinno_aw_Speaker_Switch", Audio_Dl_Enum[0],
+                Tinno_aw87xxx_speaker_switch_get, Tinno_aw87xxx_speaker_switch_set),
 };
 
 static const struct snd_kcontrol_new adc1_switch[] = {
@@ -2546,7 +2672,14 @@ static const struct snd_soc_dapm_widget wcd937x_dapm_widgets[] = {
 				wcd937x_codec_aux_dac_event,
 				SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
 				SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
-
+#ifdef CONFIG_SND_SOC_AW87XXX
+        SND_SOC_DAPM_DAC_E("AW87XXX_EAR", NULL, SND_SOC_NOPM, 0, 0,
+                                aw87xxx_pa_dev_0_event,
+                                SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
+        SND_SOC_DAPM_DAC_E("AW87XXX_SPK", NULL, SND_SOC_NOPM, 0, 0,
+                                aw87xxx_pa_dev_1_event,
+                                SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
+#endif
 	SND_SOC_DAPM_MUX("RDAC3_MUX", SND_SOC_NOPM, 0, 0, &rx_rdac3_mux),
 
 	SND_SOC_DAPM_MIXER_E("RX1", SND_SOC_NOPM, 0, 0, NULL, 0,
@@ -2710,14 +2843,23 @@ static const struct snd_soc_dapm_route wcd937x_audio_map[] = {
 	{"RDAC4", NULL, "RX3"},
 	{"AUX_RDAC", "Switch", "RDAC4"},
 	{"AUX PGA", NULL, "AUX_RDAC"},
+#ifdef CONFIG_SND_SOC_AW87XXX
+	{"AW87XXX_SPK", NULL, "AUX PGA"},
+	{"AUX", NULL, "AW87XXX_SPK"},
+#else
 	{"AUX", NULL, "AUX PGA"},
-
+#endif
 	{"RDAC3_MUX", "RX3", "RX3"},
 	{"RDAC3_MUX", "RX1", "RX1"},
 	{"RDAC3", NULL, "RDAC3_MUX"},
 	{"EAR_RDAC", "Switch", "RDAC3"},
 	{"EAR PGA", NULL, "EAR_RDAC"},
+#ifdef CONFIG_SND_SOC_AW87XXX
+	{"AW87XXX_EAR", NULL, "EAR PGA"},
+	{"EAR", NULL, "AW87XXX_EAR"},
+#else
 	{"EAR", NULL, "EAR PGA"},
+#endif
 };
 
 static const struct snd_soc_dapm_route wcd9375_audio_map[] = {

@@ -1174,6 +1174,9 @@ static struct snd_soc_card *populate_snd_card_dailinks(struct device *dev)
 	return card;
 }
 
+#ifdef CONFIG_SND_SOC_AW87XXX
+extern int aw87xxx_add_codec_controls(void *codec);
+#endif
 static int msm_rx_tx_codec_init(struct snd_soc_pcm_runtime *rtd)
 {
 	struct snd_soc_component *bolero_component = NULL;
@@ -1199,6 +1202,13 @@ static int msm_rx_tx_codec_init(struct snd_soc_pcm_runtime *rtd)
 	dapm = snd_soc_component_get_dapm(bolero_component);
 	snd_soc_dapm_new_controls(dapm, msm_int_dapm_widgets,
 		ARRAY_SIZE(msm_int_dapm_widgets));
+#ifdef CONFIG_SND_SOC_AW87XXX
+	ret = aw87xxx_add_codec_controls((void *)bolero_component);
+	if (ret < 0) {
+		pr_err("%s: add_codec_controls failed, err %d\n", __func__, ret);
+		goto err;
+	};
+#endif
 	pr_err("%s:: dapm new controls msm_int_dapm_widgets \n", __func__);
 
 	snd_soc_dapm_ignore_suspend(dapm, "Digital Mic0");
