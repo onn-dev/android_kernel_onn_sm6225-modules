@@ -8,6 +8,7 @@ def define_pineapple(t,v):
         variant = v,
         registry = touch_driver_modules,
         modules = [
+            "jadard_touch",
             "nt36xxx-i2c",
             "atmel_mxt_ts",
             "dummy_ts",
@@ -24,6 +25,7 @@ def define_pineapple(t,v):
             "CONFIG_TOUCHSCREEN_ATMEL_MXT",
             "CONFIG_TOUCHSCREEN_DUMMY",
             "CONFIG_TOUCH_FOCALTECH",
+            "CONFIG_TOUCHSCREEN_JADARD_MODULE",
 	    "CONFIG_QTS_ENABLE"
         ],
 )

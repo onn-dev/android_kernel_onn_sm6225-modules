@@ -90,6 +90,34 @@ endif
 
 ######### CONFIG_MSM_TOUCH ########
 
+ifeq ($(CONFIG_TOUCHSCREEN_JADARD_MODULE), y)
+	ccflags-y += -DCONFIG_TOUCHSCREEN_JADARD_DEBUG=y
+	ccflags-y += -DCONFIG_TOUCHSCREEN_JADARD_SORTING=y
+
+	ifeq ($(TARGET_BUILD_VARIANT), user)
+		ccflags-y += -D__JADARD_GKI__
+	endif
+	ccflags-y += -D__JADARD_KMODULE__
+
+	LINUX_INC += -include $(TOUCH_ROOT)/jadard_touch/jadard_common.h
+	LINUX_INC += -include $(TOUCH_ROOT)/jadard_touch/jadard_debug.h
+	LINUX_INC += -include $(TOUCH_ROOT)/jadard_touch/jadard_ic_JD9366T.h
+	LINUX_INC += -include $(TOUCH_ROOT)/jadard_touch/jadard_platform.h
+	LINUX_INC += -include $(TOUCH_ROOT)/jadard_touch/jadard_module.h
+	LINUX_INC += -include $(TOUCH_ROOT)/jadard_touch/jadard_sorting.h
+
+	jadard_touch-y := \
+		 ./jadard_touch/jadard_common.o \
+		 ./jadard_touch/jadard_debug.o \
+		 ./jadard_touch/jadard_ic_JD9366T.o \
+		 ./jadard_touch/jadard_platform.o \
+		 ./jadard_touch/jadard_module.o \
+		 ./jadard_touch/jadard_sorting.o
+
+	obj-$(CONFIG_MSM_TOUCH) += jadard_touch.o
+endif
+
+
 ifeq ($(CONFIG_TOUCHSCREEN_SYNAPTICS_DSX), y)
 
 	LINUX_INC += -include $(TOUCH_ROOT)/synaptics_dsx/synaptics_dsx.h
@@ -116,6 +144,8 @@ ifeq ($(CONFIG_TOUCH_FOCALTECH), y)
 	LINUX_INC += -include $(TOUCH_ROOT)/focaltech_touch/focaltech_config.h
 	LINUX_INC += -include $(TOUCH_ROOT)/focaltech_touch/focaltech_core.h
 	LINUX_INC += -include $(TOUCH_ROOT)/focaltech_touch/focaltech_flash.h
+	LINUX_INC += -include $(TOUCH_ROOT)/focaltech_touch/focaltech_test/focaltech_test.h
+	LINUX_INC += -include $(TOUCH_ROOT)/focaltech_touch/focaltech_test/focaltech_test_ini.h
 
 	focaltech_fts-y := \
 		 ./focaltech_touch/focaltech_core.o \
@@ -124,9 +154,14 @@ ifeq ($(CONFIG_TOUCH_FOCALTECH), y)
 		 ./focaltech_touch/focaltech_gesture.o \
 		 ./focaltech_touch/focaltech_esdcheck.o \
 		 ./focaltech_touch/focaltech_point_report_check.o \
-		 ./focaltech_touch/focaltech_i2c.o \
-		 ./focaltech_touch/focaltech_flash.o \
-		 ./focaltech_touch/focaltech_flash/focaltech_upgrade_ft3518.o
+		 ./focaltech_touch/focaltech_spi_v2.o \
+		 ./focaltech_touch/focaltech_flash_spi.o \
+		 ./focaltech_touch/focaltech_proximity.o \
+		 ./focaltech_touch/focaltech_hp.o \
+		 ./focaltech_touch/focaltech_debug.o \
+		 ./focaltech_touch/focaltech_test/focaltech_test.o \
+		 ./focaltech_touch/focaltech_test/focaltech_test_ini.o \
+		 ./focaltech_touch/focaltech_test/supported_ic/focaltech_test_ft8201p.o 
 
 	obj-$(CONFIG_MSM_TOUCH) += focaltech_fts.o
 endif

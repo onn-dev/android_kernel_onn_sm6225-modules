@@ -9,6 +9,20 @@ module_entry = touch_driver_modules.register
 
 #--------------- TOUCH-DRIVERS MODULES ------------------
 
+#define ddk_module() for jadard_touch
+module_entry(
+    name = "jadard_touch",
+    config_option = "CONFIG_TOUCHSCREEN_JADARD_MODULE",
+    srcs = [
+		 ./jadard_touch/jadard_common.c \
+		 ./jadard_touch/jadard_debug.c \
+		 ./jadard_touch/jadard_ic_JD9366T.c \
+		 ./jadard_touch/jadard_platform.c \
+		 ./jadard_touch/jadard_module.c \
+		 ./jadard_touch/jadard_sorting.c
+    ]
+)
+
 #define ddk_module() for qts
 module_entry(
     name = "qts",
@@ -57,11 +71,16 @@ module_entry(
             "focaltech_touch/focaltech_esdcheck.c",
             "focaltech_touch/focaltech_ex_fun.c",
             "focaltech_touch/focaltech_ex_mode.c",
-            "focaltech_touch/focaltech_flash/focaltech_upgrade_ft3518.c",
-            "focaltech_touch/focaltech_flash.c",
             "focaltech_touch/focaltech_gesture.c",
-            "focaltech_touch/focaltech_i2c.c",
+            "focaltech_touch/focaltech_flash_spi.c",
+            "focaltech_touch/focaltech_spi_v2.c",
             "focaltech_touch/focaltech_point_report_check.c"
+            "focaltech_touch/focaltech_proximity.c",
+            "focaltech_touch/focaltech_debug.c",
+            "focaltech_touch/focaltech_hp.c"
+            "focaltech_touch/focaltech_test/focaltech_test.c",
+            "focaltech_touch/focaltech_test/focaltech_test_ini.c",
+            "focaltech_touch/focaltech_test/supported_ic/focaltech_test_ft8201p.c"
     ]
 )
 
