@@ -46,7 +46,7 @@
 #define TX_MACRO_ADC_MODE_CFG0_SHIFT 1
 
 #define TX_MACRO_DMIC_UNMUTE_DELAY_MS	40
-#define TX_MACRO_AMIC_UNMUTE_DELAY_MS	100
+#define TX_MACRO_AMIC_UNMUTE_DELAY_MS	700
 #define TX_MACRO_DMIC_HPF_DELAY_MS	300
 #define TX_MACRO_AMIC_HPF_DELAY_MS	300
 
@@ -173,6 +173,7 @@ struct tx_macro_priv {
 	int va_clk_status;
 	int tx_clk_status;
 	bool bcs_enable;
+	bool record_delay;
 	int dec_mode[NUM_DECIMATORS];
 	int bcs_ch;
 	bool bcs_clk_en;
@@ -602,7 +603,7 @@ static void tx_macro_mute_update_callback(struct work_struct *work)
 		BOLERO_CDC_TX0_TX_PATH_CTL +
 			TX_MACRO_TX_PATH_OFFSET * decimator;
 	snd_soc_component_update_bits(component, tx_vol_ctl_reg, 0x10, 0x00);
-	dev_dbg(tx_priv->dev, "%s: decimator %u unmute\n",
+	dev_err(tx_priv->dev, "%s: zhangyu debug decimator %u unmute\n",
 		__func__, decimator);
 }
 
@@ -1012,6 +1013,41 @@ static int tx_macro_set_bcs(struct snd_kcontrol *kcontrol,
 	return 0;
 }
 
+static int tx_macro_get_record_delay(struct snd_kcontrol *kcontrol,
+                            struct snd_ctl_elem_value *ucontrol)
+{
+        struct snd_soc_component *component =
+                        snd_soc_kcontrol_component(kcontrol);
+        struct tx_macro_priv *tx_priv = NULL;
+        struct device *tx_dev = NULL;
+
+        if (!tx_macro_get_data(component, &tx_dev, &tx_priv, __func__))
+        return -EINVAL;
+
+
+        ucontrol->value.integer.value[0] = tx_priv->record_delay;
+        pr_err("zhangyu debug get tx_priv->record_delay:%d",tx_priv->record_delay);
+        return 0;
+}
+
+static int tx_macro_set_record_delay(struct snd_kcontrol *kcontrol,
+                            struct snd_ctl_elem_value *ucontrol)
+{
+        struct snd_soc_component *component =
+                        snd_soc_kcontrol_component(kcontrol);
+        struct tx_macro_priv *tx_priv = NULL;
+        struct device *tx_dev = NULL;
+        int value = ucontrol->value.integer.value[0];
+
+        if (!tx_macro_get_data(component, &tx_dev, &tx_priv, __func__))
+                return -EINVAL;
+
+        tx_priv->record_delay = value;
+        pr_err("zhangyu debug set tx_priv->record_delay:%d",tx_priv->record_delay);
+        return 0;
+}
+
+
 static const char * const bcs_ch_sel_mux_text[] = {
 	"SWR_MIC0", "SWR_MIC1", "SWR_MIC2", "SWR_MIC3",
 	"SWR_MIC4", "SWR_MIC5", "SWR_MIC6", "SWR_MIC7",
@@ -1191,7 +1227,12 @@ static int tx_macro_enable_dec(struct snd_soc_dapm_widget *w,
 		}
 		if (tx_unmute_delay < unmute_delay)
 			tx_unmute_delay = unmute_delay;
+		if (tx_priv->record_delay) {
+			tx_unmute_delay = TX_MACRO_AMIC_UNMUTE_DELAY_MS;//unmute_delay;
+		} else
+			tx_unmute_delay = TX_MACRO_DMIC_UNMUTE_DELAY_MS;
 		/* schedule work queue to Remove Mute */
+		dev_err(component->dev,"zhangyu debug for unmute_delay:%d record_delay:%d",tx_unmute_delay,tx_priv->record_delay);
 		queue_delayed_work(system_freezable_wq,
 				   &tx_priv->tx_mute_dwork[decimator].dwork,
 				   msecs_to_jiffies(tx_unmute_delay));
@@ -2729,6 +2770,9 @@ static const struct snd_kcontrol_new tx_macro_snd_controls_common[] = {
 
 	SOC_ENUM_EXT("BCS CH_SEL", bcs_ch_sel_mux_enum,
 			tx_macro_get_bcs_ch_sel, tx_macro_put_bcs_ch_sel),
+
+	SOC_SINGLE_EXT("RECORD delay", SND_SOC_NOPM, 0, 1, 0,
+			tx_macro_get_record_delay, tx_macro_set_record_delay),
 };
 
 static const struct snd_kcontrol_new tx_macro_snd_controls_v3[] = {
@@ -2822,6 +2866,7 @@ static const struct snd_kcontrol_new tx_macro_snd_controls[] = {
 	SOC_ENUM("TX6 HPF cut off", cf_dec6_enum),
 
 	SOC_ENUM("TX7 HPF cut off", cf_dec7_enum),
+
 
 	SOC_SINGLE_EXT("DEC0_BCS Switch", SND_SOC_NOPM, 0, 1, 0,
 		       tx_macro_get_bcs, tx_macro_set_bcs),
