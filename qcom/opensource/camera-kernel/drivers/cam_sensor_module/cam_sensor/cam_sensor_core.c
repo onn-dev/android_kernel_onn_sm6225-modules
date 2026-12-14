@@ -13,7 +13,7 @@
 #include "cam_common_util.h"
 #include "cam_packet_util.h"
 #if IS_ENABLED(CONFIG_T_PRODUCT_INFO)
-#include "../../../../../../../kernel_platform/msm-kernel/drivers/device_info/dev_info.h"
+#include "dev_info.h"
 #endif
 
 static void cam_sensor_update_req_mgr(
