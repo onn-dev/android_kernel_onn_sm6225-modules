@@ -95,6 +95,32 @@ EXPORT_SYMBOL(bEnTGesture_tp);
 *****************************************************************************/
 static struct fts_gesture_st fts_gesture_data;
 
+/*
+ * The firmware reports GESTURE_DOUBLECLICK for a single tap, and reports
+ * each gesture twice. Only wake when a second tap follows the first.
+ */
+#define DT2W_DEBOUNCE_MS                        50
+#define DT2W_TIME_MS                            500
+static ktime_t dt2w_last_tap;
+
+static bool fts_gesture_doubletap_detect(void)
+{
+    ktime_t now = ktime_get();
+    s64 delta = ktime_ms_delta(now, dt2w_last_tap);
+
+    FTS_DEBUG("tap gesture, %lld ms since last tap", delta);
+    if (delta < DT2W_DEBOUNCE_MS)
+        return false;
+
+    if (delta < DT2W_TIME_MS) {
+        dt2w_last_tap = 0;
+        return true;
+    }
+
+    dt2w_last_tap = now;
+    return false;
+}
+
 /*****************************************************************************
 * Global variable or extern global variabls/functions
 *****************************************************************************/
@@ -272,6 +298,8 @@ static void fts_gesture_report(struct input_dev *input_dev, int gesture_id)
         gesture = KEY_GESTURE_DOWN;
         break;
     case GESTURE_DOUBLECLICK:
+        if (!fts_gesture_doubletap_detect())
+            return;
         gesture = KEY_GESTURE_U;
         break;
     case GESTURE_O:
@@ -404,6 +432,7 @@ int fts_gesture_suspend(struct fts_ts_data *ts_data)
     u8 state = 0xFF;
 
     FTS_FUNC_ENTER();
+    dt2w_last_tap = 0;
 #if (FTS_MULTI_FW_NUM == 3)
     fts_enter_gesture_fw();
 #endif
