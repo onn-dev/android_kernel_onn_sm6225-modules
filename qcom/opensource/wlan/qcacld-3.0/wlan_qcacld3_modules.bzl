@@ -1,6 +1,7 @@
-load("//build/bazel_common_rules/dist:dist.bzl", "copy_to_dist_dir")
 load("//build/kernel/kleaf:kernel.bzl", "ddk_module")
-load("//soc-repo:target_variants.bzl", "all_target_variants")
+load(":target_variants.bzl", "get_all_variants")
+load("@rules_pkg//pkg:install.bzl", "pkg_install")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_files", "strip_prefix")
 
 _target_chipset_map = {
         "blair":[
@@ -16,15 +17,34 @@ _target_chipset_map = {
                 "adrastea",
         ],
         "parrot":[
+                "qca6490",
                 "qca6750",
                 "adrastea",
         ],
+        "waipio":[
+                "qca6490",
+                "qca6750",
+		"kiwi",
+        ],
+        "lahaina":[
+                "qca6490",
+                "qca6750",
+                "wlan",
+        ],
+	"bengal":[
+		"wlan",
+	],
+	"malabar":[
+		"adrastea",
+	],
 }
 
 _chipset_hw_map = {
         "wlan"   : "ADRASTEA",
         "adrastea" : "ADRASTEA",
         "qca6750": "MOSELLE",
+        "qca6490": "LITHIUM",
+        "kiwi": "BERYLLIUM",
 }
 
 _chipset_header_map = {
@@ -36,13 +56,27 @@ _chipset_header_map = {
         "api/hw/qca6750/v1",
         "cmn/hal/wifi3.0/qca6750",
     ],
+    "qca6490": [
+        "api/hw/qca6490/v1",
+        "cmn/hal/wifi3.0/qca6490",
+    ],
+    "kiwi": [
+        "api/hw/kiwi/v1",
+        "cmn/hal/wifi3.0/kiwi",
+    ],
 }
 
 _hw_header_map = {
-        "ADRASTEA" : [
-        ],
-        "MOSELLE" : [
+    "ADRASTEA" : [
+    ],
+    "MOSELLE" : [
         "cmn/hal/wifi3.0/li",
+    ],
+    "LITHIUM": [
+        "cmn/hal/wifi3.0/li",
+    ],
+    "BERYLLIUM": [
+        "cmn/hal/wifi3.0/be",
     ],
 }
 
@@ -653,6 +687,15 @@ _conditional_srcs = {
             "cmn/dp/wifi3.0/be/dp_be_rx.c",
             "cmn/dp/wifi3.0/be/dp_be_tx.c",
             "cmn/dp/wifi3.0/dp_reo.c",
+            "cmn/dp/wifi3.0/dp_tx.c",
+            "cmn/dp/wifi3.0/dp_stats.c",
+            "cmn/dp/wifi3.0/dp_main.c",
+            "cmn/dp/wifi3.0/dp_arch_ops.c",
+            "cmn/dp/wifi3.0/dp_tx_desc.c",
+            "cmn/dp/wifi3.0/dp_rx.c",
+            "cmn/dp/wifi3.0/dp_htt.c",
+            "cmn/dp/wifi3.0/dp_peer.c",
+            "cmn/dp/wifi3.0/dp_rx_desc.c",
             "cmn/dp/wifi3.0/dp_rx_err.c",
             "cmn/hal/wifi3.0/be/hal_be_generic_api.c",
             "cmn/hal/wifi3.0/be/hal_be_reo.c",
@@ -660,6 +703,10 @@ _conditional_srcs = {
             "cmn/hal/wifi3.0/hal_srng.c",
             "cmn/hif/src/ce/ce_service_srng.c",
             "cmn/wlan_cfg/wlan_cfg.c",
+            "core/dp/txrx3.0/dp_txrx.c",
+            "cmn/target_if/dp/src/target_if_dp.c",
+            "cmn/dp/wifi3.0/dp_rx_defrag.c",
+            "cmn/dp/wifi3.0/dp_tx_flow_control.c",
         ],
     },
     "CONFIG_CM_UTF_ENABLE": {
@@ -1015,7 +1062,9 @@ _conditional_srcs = {
           "cmn/dp/wifi3.0/dp_rx_defrag.c",
           "cmn/dp/wifi3.0/dp_tx_flow_control.c",
       ],
-          False: [
+    },
+    "CONFIG_HELIUMPLUS": {
+        True: [
           "core/dp/txrx/ol_rx_pn.c",
           "core/dp/txrx/ol_rx_reorder.c",
           "core/dp/txrx/ol_rx_reorder_timeout.c",
@@ -1036,6 +1085,7 @@ _conditional_srcs = {
           "core/dp/htt/htt_fw_stats.c",
           "core/dp/htt/htt_tx.c",
           "cmn/hif/src/ce/ce_service_legacy.c",
+          "cmn/hif/src/hif_main_legacy.c",
           "core/dp/txrx/ol_tx_ll.c",
           "core/dp/htt/htt_rx_ll.c",
           "core/dp/txrx/ol_tx_throttle.c",
@@ -1047,6 +1097,18 @@ _conditional_srcs = {
         True: [
             "cmn/hal/wifi3.0/qca6750/hal_6750.c",
             "cmn/hif/src/qca6750def.c",
+        ],
+    },
+    "CONFIG_QCA6490_HEADERS_DEF": {
+        True: [
+            "cmn/hal/wifi3.0/qca6490/hal_6490.c",
+            "cmn/hif/src/qca6490def.c",
+        ],
+    },
+    "CONFIG_KIWI_HEADERS_DEF": {
+        True: [
+            "cmn/hal/wifi3.0/kiwi/hal_kiwi.c",
+            "cmn/hif/src/kiwidef.c",
         ],
     },
     "CONFIG_OCB_UT_FRAMEWORK": {
@@ -1210,7 +1272,7 @@ _conditional_srcs = {
             "components/cmn_services/logging/src/wlan_connectivity_logging.c",
         ],
     },
-    "CONFIG_QCACLD_WLAN_CONNECTIVITY_DIAG_LOGGING": {
+    "CONFIG_QCACLD_WLAN_CONNECTIVITY_LOGGING": {
         True: [
             "core/hdd/src/wlan_hdd_connectivity_logging.c",
             "components/cmn_services/logging/src/wlan_connectivity_logging.c",
@@ -1865,6 +1927,11 @@ _conditional_srcs = {
             "core/hdd/src/wlan_hdd_sysfs_thermal_cfg.c",
         ],
     },
+    "CONFIG_WLAN_SYSFS_BITRATES": {
+        True: [
+            "core/hdd/src/wlan_hdd_sysfs_bitrates.c",
+        ],
+    },
     "CONFIG_WLAN_TRACEPOINTS": {
         True: [
             "cmn/qdf/linux/src/qdf_tracepoint.c",
@@ -1962,14 +2029,19 @@ def _define_module_for_target_variant_chipset(target, variant, chipset):
 
     feature_grep_map = [
         {
-            "pattern": "walt_get_cpus_taken",
-            "file": "kernel/sched/walt/walt.c",
-            "flag": "WALT_GET_CPU_TAKEN_SUPPORT",
-        },
-        {
             "pattern": "nl80211_validate_key_link_id",
             "file": "net/wireless/nl80211.c",
             "flag": "CFG80211_MLO_KEY_OPERATION_SUPPORT",
+        },
+        {
+            "pattern": "NL80211_EXT_FEATURE_ROC_ADDR_FILTER",
+            "file": "include/uapi/linux/nl80211.h",
+            "flag": "CFG80211_REMAIN_ON_CHANNEL_WITH_SRC_MAC",
+        },
+        {
+            "pattern": "(*add_key)(struct wiphy *wiphy, struct wireless_dev *wdev,",
+            "file": "include/net/cfg80211.h",
+            "flag": "CFG80211_KEY_INSTALL_SUPPORT_ON_WDEV",
         },
         {
             "pattern": "struct link_station_parameters",
@@ -1990,6 +2062,11 @@ def _define_module_for_target_variant_chipset(target, variant, chipset):
             "pattern": "NL80211_EXT_FEATURE_AUTH_AND_DEAUTH_RANDOM_TA",
             "file": "include/uapi/linux/nl80211.h",
             "flag": "CFG80211_EXT_FEATURE_AUTH_AND_DEAUTH_RANDOM_TA",
+        },
+        {
+            "pattern": "NL80211_CMD_START_PD",
+            "file": "include/uapi/linux/nl80211.h",
+            "flag": "CFG80211_PD_SUPPORT",
         },
     ]
 
@@ -2017,6 +2094,7 @@ def _define_module_for_target_variant_chipset(target, variant, chipset):
         cmd = cmd,
     )
 
+    copts.append("-Wunused-but-set-parameter")
     copts.append("-include")
     copts.append("$(location :{}_grep_defines)".format(tvc))
 
@@ -2048,12 +2126,53 @@ def _define_module_for_target_variant_chipset(target, variant, chipset):
 
     srcs = native.glob(iglobs) + _fixed_srcs
 
-    if chipset == "wlan":
-        out = "{}.ko".format(chipset.replace("-", "_"))
+    if target == "monaco" or target == "blair" or target == "bengal":
+        out = "wlan.ko"
     else:
         out = "qca_cld3_{}.ko".format(chipset.replace("-", "_"))
+
+
     kconfig = "Kconfig"
     defconfig = ":configs/{}_defconfig_generate_{}".format(tvc, variant)
+
+    deps = select({
+        "//build/kernel/kleaf:socrepo_true": [
+            "//soc-repo:all_headers",
+            "//soc-repo:{}/net/wireless/cfg80211".format(tv),
+            "//soc-repo:{}/drivers/iommu/qcom_iommu_util".format(tv),
+            "//soc-repo:{}/drivers/remoteproc/rproc_qcom_common".format(tv),
+            "//soc-repo:{}/drivers/soc/qcom/qmi_helpers".format(tv),
+            "//soc-repo:{}/kernel/sched/walt/sched-walt".format(tv),
+        ],
+        "//build/kernel/kleaf:socrepo_false": ["//msm-kernel:all_headers"],
+    })
+
+    if chipset == "qca6750" or chipset == "wlan" or chipset == "adrastea":
+        deps += [
+            "//vendor/qcom/opensource/wlan/platform:{}_icnss2".format(tv),
+        ]
+    else:
+        deps += [
+            "//vendor/qcom/opensource/wlan/platform:{}_cnss2".format(tv),
+        ]
+
+    deps = deps + [
+        "//vendor/qcom/opensource/wlan/platform:{}_cnss_prealloc".format(tv),
+        "//vendor/qcom/opensource/wlan/platform:{}_cnss_utils".format(tv),
+        "//vendor/qcom/opensource/wlan/platform:{}_cnss_nl".format(tv),
+        "//vendor/qcom/opensource/wlan/platform:wlan-platform-headers",
+    ]
+
+    if target != "lahaina" and target != "parrot" and target != "malabar" and target != "waipio" :
+        deps = deps + [
+            "//vendor/qcom/opensource/dataipa:include_headers",
+            "//vendor/qcom/opensource/dataipa:{}_{}_ipam".format(target, variant),
+        ]
+
+    kernel_build = select({
+        "//build/kernel/kleaf:socrepo_true": "//soc-repo:{}_base_kernel".format(tv),
+        "//build/kernel/kleaf:socrepo_false": "//msm-kernel:{}".format(tv),
+    })
 
     print("name= ", name)
     print("hw= ", hw)
@@ -2075,23 +2194,8 @@ def _define_module_for_target_variant_chipset(target, variant, chipset):
         conditional_srcs = _conditional_srcs,
         copts = copts,
         out = out,
-        kernel_build = "//soc-repo:{}_base_kernel".format(tv),
-        deps = [
-            "//vendor/qcom/opensource/wlan/platform:{}_icnss2".format(tv),
-            "//vendor/qcom/opensource/wlan/platform:{}_cnss_prealloc".format(tv),
-            "//vendor/qcom/opensource/wlan/platform:{}_cnss_utils".format(tv),
-            "//vendor/qcom/opensource/wlan/platform:{}_cnss_nl".format(tv),
-            "//soc-repo:all_headers",
-            "//soc-repo:{}/net/wireless/cfg80211".format(tv),
-            "//soc-repo:{}/drivers/iommu/qcom_iommu_util".format(tv),
-            "//soc-repo:{}/drivers/remoteproc/rproc_qcom_common".format(tv),
-            "//soc-repo:{}/drivers/soc/qcom/qmi_helpers".format(tv),
-            "//soc-repo:{}/drivers/soc/qcom/qcom_va_minidump".format(tv),
-            "//vendor/qcom/opensource/wlan/platform:wlan-platform-headers",
-            "//vendor/qcom/opensource/dataipa:include_headers",
-            "//vendor/qcom/opensource/dataipa:{}_{}_ipam".format(target, variant),
-            "//soc-repo:{}/kernel/sched/walt/sched-walt".format(tv),
-        ],
+        kernel_build = kernel_build,
+        deps = deps,
     )
 
 def define_dist(target, variant, chipsets):
@@ -2101,31 +2205,36 @@ def define_dist(target, variant, chipsets):
         tvc = "{}_{}_{}".format(target, variant, c)
         name = "{}_qca_cld_{}".format(tv, c)
         dataList.append(":{}".format(name))
-        copy_to_dist_dir(
-            name = "{}_modules_dist".format(tvc),
-            data =  [":{}".format(name)],
-            dist_dir = "out/target/product/{}/dlkm/lib/modules/".format(target),
-            flat = True,
-            wipe_dist_dir = False,
-            allow_duplicate_filenames = False,
-            mode_overrides = {"**/*": "644"},
-            log = "info",
+
+        pkg_files(
+            name = tvc + "_dist_files",
+            srcs = [":{}".format(name)],
+            visibility = ["//visibility:private"],
+            strip_prefix = strip_prefix.files_only(),
         )
-    if target == "blair" or target == "monaco":
+        pkg_install(
+            name = "{}_modules_dist".format(tvc),
+            srcs = [":{}_dist_files".format(tvc)],
+            destdir = "out/target/product/{}/dlkm/lib/modules/".format(target),
+        )
+
+    if target == "bilair" or target == "monaco" or target == "bengal":
         return
-    copy_to_dist_dir(
+    pkg_files(
+        name = tv + "_dist_files",
+        srcs = dataList,
+        visibility = ["//visibility:private"],
+        strip_prefix = strip_prefix.files_only(),
+    )
+    pkg_install(
         name = "{}_all_modules_dist".format(tv),
-        data = dataList,
-        dist_dir = "out/target/product/{}/dlkm/lib/modules/".format(target),
-        flat = True,
-        wipe_dist_dir = False,
-        allow_duplicate_filenames = False,
-        mode_overrides = {"**/*": "644"},
-        log = "info",
+        srcs = [":{}_dist_files".format(tv)],
+        destdir = "out/target/product/{}/dlkm/lib/modules/".format(target),
     )
 
+
 def define_modules():
-    for (t, v) in all_target_variants():
+    for (t, v) in get_all_variants():
         chipsets = _target_chipset_map.get(t)
         if chipsets:
             for c in chipsets:
